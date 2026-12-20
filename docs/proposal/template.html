@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player Three architecture</title>
+<meta name="claude:search" content="Architecture proposal for Player Three, a homelab MCP server on a k3s cluster that answers questions about a game library from Claude, ChatGPT and other MCP clients. It covers Authentik sign-in, in-app JWT validation, SQLite on Longhorn, a Kubernetes CronJob sync, tools, data model, deployment through Argo CD and milestones, with architecture, sequence, control-layer, data-model and data-flow diagrams.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f5,#1d2029);--ink:light-dark(#2d3142,#ececec);--mut:light-dark(#4f5d75,#bfc3cc);--acc:light-dark(#bf4520,#f08a59);--lnk:light-dark(#2e5aa8,#8fb3ec);--rule:light-dark(rgba(45,49,66,.16),rgba(245,245,245,.16));--panel:light-dark(#ffffff,#262a36);--tint:light-dark(rgba(191,69,32,.07),rgba(240,138,89,.12))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Geist',system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.prose{max-width:70ch}
+h1,h2{font-family:'Instrument Serif',Georgia,serif;font-weight:400;line-height:1.05;letter-spacing:-.01em;margin:0 0 .5em}
+h1{font-size:clamp(36px,5vw,52px)}
+h2{font-size:clamp(28px,3.4vw,38px);margin-top:.2em}
+h3{font-size:17px;margin:1.6em 0 .4em}
+p{margin:0 0 1em}
+a{color:var(--lnk)}
+code{font:14px 'Geist Mono',ui-monospace,monospace;overflow-wrap:anywhere}
+.lede{font-size:clamp(18px,1.6vw,20px);max-width:62ch}
+.ask{border-left:3px solid var(--acc);background:var(--tint);padding:14px 18px;border-radius:0 6px 6px 0;max-width:70ch;margin:20px 0 0}
+.ask b{color:var(--acc)}
+.meta{color:var(--mut);font-size:14px;margin-bottom:18px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:24px 0 0}
+.facts div{border-top:1px solid var(--rule);padding-top:10px}
+.facts b{display:block;font-family:'Instrument Serif',serif;font-weight:400;font-size:30px;line-height:1.1}
+.facts span{color:var(--mut);font-size:14px}
+figure{margin:24px 0 8px}
+.fig{overflow-x:auto;background:#f5f5f5;border:1px solid var(--rule);border-radius:8px}
+.fig svg{display:block;width:100%;height:auto}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px;max-width:80ch}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-block:1px solid var(--rule);background:var(--bg);font-size:14px}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);padding:6px 10px;border-radius:4px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--tint);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+section+section{border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px 40px;align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0 4px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mut);border-bottom:1px solid var(--ink);padding:8px 10px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:8px 10px 8px 0;vertical-align:top}
+td code{font-size:13px}
+tr.hot td{background:var(--tint)}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:0;font:13px/1.5 'Geist Mono',ui-monospace,monospace}
+.code{position:relative;margin:10px 0 18px}
+.code button{position:absolute;top:8px;right:8px;font:500 13px 'Geist',sans-serif;min-height:32px;padding:4px 12px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
+.code button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.steps{list-style:none;padding:0;margin:12px 0;display:grid;gap:10px}
+.steps li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;border-top:1px solid var(--rule);padding-top:10px}
+.steps b{font-family:'Instrument Serif',serif;font-weight:400;font-size:26px;line-height:1}
+.steps li.hot b{color:var(--acc)}
+.steps span{display:block;color:var(--mut);font-size:15px}
+footer{color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<p class="meta">Architecture proposal · draft v1 · 20 Dec 2026 · repo <code>player-three</code></p>
+<h1>Player Three architecture</h1>
+<p class="lede">Player Three answers questions about your game library from Claude, ChatGPT, Claude Code and Hermes. It runs on your <b>hogwarts k3s</b> cluster with <b>Authentik</b> sign-in, keeps everything in one <b>SQLite</b> file, and refreshes from a <b>CronJob</b>. One pod checks each token itself and answers from the database, so there's no gateway, interceptor or policy engine to run, and no monthly bill.</p>
+<div class="facts">
+<div><b>4</b><span>MCP clients on day one</span></div>
+<div><b>13</b><span>tools: 9 player, 4 admin</span></div>
+<div><b>1 + 1</b><span>pod and CronJob, sharing one volume</span></div>
+<div><b>$0</b><span>a month beyond the cluster</span></div>
+</div>
+<p class="ask"><b>Decision needed:</b> approve this design to start milestone M0 (repo scaffold, CI, image on GHCR). The hogwarts work (chart, Argo CD app, Authentik blueprint) starts in M1. Details live in <code>docs/spec.md</code>, <code>docs/plan.md</code> and <code>CLAUDE.md</code>.</p>
+<figure>
+<div class="fig">{{svg:architecture}}</div>
+<figcaption>The whole system. The router forwards 80 and 443 to MetalLB and Traefik, as for your other public apps. The app pod (coral) is where every token is checked; the sync job runs on the same node so both can open the SQLite file on one Longhorn volume. Only <code>recently_played</code> and on-demand achievements call Steam from the pod.</figcaption>
+</figure>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#compare">vs Player Two</a><a href="#request">Request path</a><a href="#signin">Sign-in</a><a href="#controls">Controls</a><a href="#tools">Tools</a><a href="#data">Data</a><a href="#sync">Sync</a><a href="#deploy">Deployment</a><a href="#platforms">Other platforms</a><a href="#cut">What we cut</a><a href="#milestones">Milestones</a><a href="#verify">To verify</a><a href="#decisions">Decisions</a>
+</nav>
+
+<main>
+<section class="band" id="compare"><div class="wrap">
+<h2>Same tools as Player Two, a much shorter trust chain</h2>
+<p class="prose">Player Two and Player Three are separate projects that share ideas, not code. What changes is everything between the client and the tool handler.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Concern</th><th>Player Two (AWS)</th><th>Player Three (hogwarts)</th></tr></thead>
+<tbody>
+<tr><td>Endpoint</td><td>AgentCore Gateway</td><td>Traefik → one pod</td></tr>
+<tr class="hot"><td>Who checks the token</td><td>Gateway, then an interceptor that signs identity headers</td><td>The app itself, in the same process that runs the tool</td></tr>
+<tr><td>Sign-in</td><td>Cognito + Google, CIMD</td><td>Authentik, one pre-registered client id</td></tr>
+<tr><td>Who may sign in</td><td>An allowlist in DynamoDB, two Cognito triggers</td><td>An Authentik group bound to the app</td></tr>
+<tr><td>Player vs admin</td><td>Cedar policy engine plus a code check</td><td>A <code>groups</code> claim, checked in code</td></tr>
+<tr><td>Storage</td><td>DynamoDB single table, precomputed views</td><td>SQLite with SQL filters and full-text search</td></tr>
+<tr><td>Sync</td><td>EventBridge Scheduler and three Lambdas</td><td>One CronJob, the database as the queue</td></tr>
+<tr><td>Cost</td><td>About $1–2 a month</td><td>$0</td></tr>
+<tr><td>Availability</td><td>Managed, multi-AZ</td><td>One replica; your power and internet</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="request"><div class="wrap">
+<h2>Every tool call is checked twice before code runs</h2>
+<div class="prose">
+<ol>
+<li><b>Edge</b>: Traefik terminates TLS, CrowdSec drops known-bad sources, and a rate limit keyed on the <code>Authorization</code> header caps each token at 60 calls a minute.</li>
+<li><b>Token check, in the app</b>: the signature verifies against Authentik's published keys (RS256 only, never <code>none</code> or HMAC); the issuer matches exactly, <code>https</code> included; the audience is Player Three's client id; it hasn't expired; and the <code>groups</code> claim includes <code>player-three-users</code>. Anything else gets a <code>401</code>.</li>
+</ol>
+<p>Then the app looks the user up by issuer and subject (creating them on first sign-in), takes the role from <code>groups</code>, and passes only those two values to the tool. Every query on user data is keyed by that id.</p>
+</div>
+<figure>
+<div class="fig">{{svg:sequence}}</div>
+<figcaption>Authentik's keys are fetched once and cached; an unknown key id triggers a refresh. The token never leaves the app process: it isn't logged, stored or sent to Steam.</figcaption>
+</figure>
+<h3>Invariants, each covered by a test</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>ID</th><th>Invariant</th></tr></thead>
+<tbody>
+<tr><td>S1</td><td>Identity comes only from the verified token. No tool that reads data takes a user id or Steam ID for the caller's own data.</td></tr>
+<tr class="hot"><td>S2</td><td>A missing, malformed, expired, wrongly signed, <code>alg: none</code>, HMAC, <code>http://</code>-issuer or wrong-audience token is refused before any tool runs.</td></tr>
+<tr><td>S3</td><td>The token is never logged, stored, put in a metric or sent anywhere.</td></tr>
+<tr><td>S4</td><td>A player cannot list or call an admin tool.</td></tr>
+<tr><td>S5</td><td>User A's calls can never read or change user B's data.</td></tr>
+<tr><td>S6</td><td>A Steam account links to at most one user, enforced by a unique constraint.</td></tr>
+<tr><td>S7</td><td>Pods hold no Kubernetes API credentials, run as non-root on a read-only filesystem, and can reach only Steam, IGDB, Authentik and DNS.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="signin"><div class="wrap">
+<h2>One Authentik provider serves all four clients</h2>
+<div class="prose">
+<p>Authentik has neither client ID metadata documents nor anonymous dynamic registration, so each client is set up once with Player Three's client id. That works in all four: Claude Code takes <code>--client-id</code>, Hermes <code>oauth.client_id</code>, and claude.ai and ChatGPT both let you bring your own OAuth client.</p>
+<p>It has to be <b>one</b> provider. Authentik gives each provider its own issuer, and the server's protected-resource metadata names a single authorization server, so a provider per client would break discovery.</p>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Setting</th><th>Value</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Client type</td><td>Public, PKCE required</td><td>No secret to spread across four clients (V4 confirms each accepts it)</td></tr>
+<tr><td>Redirect URIs</td><td>claude.ai and ChatGPT callbacks exactly; a loopback regex for Claude Code and Hermes</td><td>Local clients pick a random port (V5)</td></tr>
+<tr class="hot"><td>Signing key</td><td>An RSA key from Authentik's certificate store</td><td>Without one, Authentik signs with the client secret, which a public client doesn't have, so the server couldn't verify anything</td></tr>
+<tr><td>Tokens</td><td>Access 15 minutes, refresh 30 days</td><td>Removing someone from the group cuts them off within 15 minutes</td></tr>
+<tr><td>Scopes</td><td><code>openid profile offline_access</code></td><td><code>profile</code> carries <code>groups</code>, which gives the role</td></tr>
+<tr><td>Who may sign in</td><td>Application bound to <code>player-three-users</code>; admins also in <code>player-three-admins</code></td><td>Adding a person is adding them to a group</td></tr>
+</tbody></table></div>
+<p class="prose">One thing to check first (V2): Authentik's blueprint sets <code>external_host</code> to <code>http://auth.wearearobot.com</code>. If Authentik issues tokens with an <code>http://</code> issuer, strict validation refuses them, so Traefik must pass <code>X-Forwarded-Proto: https</code>.</p>
+</div></section>
+
+<section class="band" id="controls"><div class="wrap">
+<h2>Six controls; three are code we wrote and test</h2>
+<figure>
+<div class="fig">{{svg:layers}}</div>
+<figcaption>Controls in request order. L3 to L5 are our code. Authentik, Traefik and Kubernetes provide the rest, configured in the hogwarts repo. There's no policy engine: with two rules (player vs admin, own data only), code and tests are clearer than Cedar.</figcaption>
+</figure>
+<p class="prose">The pod runs in its own namespace as uid 10001 with a read-only root filesystem, no capabilities and no service-account token. NetworkPolicies let in only Traefik (and Prometheus on the metrics port) and let out only DNS, Authentik and HTTPS to Steam and IGDB, so a compromised pod can't reach the rest of the house. The app never calls the Kubernetes API: <code>trigger_sync</code> writes a row instead of starting a Job.</p>
+</div></section>
+
+<section class="band" id="tools"><div class="wrap">
+<h2>Thirteen tools, each with a schema generated from code</h2>
+<p class="prose">The player tools match Player Two's, plus <code>link_steam</code>. The admin tools shrink, because Authentik owns who can sign in. Deleting a user's data is a CLI command run with <code>kubectl exec</code>, never a tool, so no model can do it.</p>
+<div class="two">
+<div class="scroll"><table>
+<thead><tr><th>Player tool</th><th>What it answers</th></tr></thead>
+<tbody>
+<tr><td><code>whoami</code></td><td>Who am I, my role, linked accounts, last and next sync</td></tr>
+<tr><td><code>link_steam</code></td><td>Link, replace or unlink my Steam account; queues a first sync</td></tr>
+<tr class="hot"><td><code>search_library</code></td><td>Every filter: genre, tag, Deck, age rating, played state, playtime, time to beat, reviews</td></tr>
+<tr><td><code>list_facets</code></td><td>Which genres, tags and Deck statuses exist in my library</td></tr>
+<tr><td><code>get_game</code></td><td>Everything about one game, including my playtime</td></tr>
+<tr><td><code>library_stats</code></td><td>Totals, top genres, unplayed, value at current prices</td></tr>
+<tr><td><code>recently_played</code></td><td>Last two weeks, live from Steam</td></tr>
+<tr><td><code>playtime_history</code></td><td>Playtime over time, from daily snapshots</td></tr>
+<tr><td><code>achievements</code></td><td>Progress and rarity, refreshed on demand</td></tr>
+</tbody></table></div>
+<div class="scroll"><table>
+<thead><tr><th>Admin tool</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>list_users</code></td><td>Users, links, active or dormant, last seen, last sync</td></tr>
+<tr><td><code>set_user_link</code></td><td>Reassign or remove someone's Steam link</td></tr>
+<tr><td><code>sync_status</code></td><td>Per-user sync, pending requests, catalog backlog, errors</td></tr>
+<tr><td><code>trigger_sync</code></td><td>Queue a sync (picked up within 5 minutes; 10-minute cooldown)</td></tr>
+</tbody></table></div>
+</div>
+<p class="prose"><b>Steam self-linking.</b> Anyone in the group can link any Steam account nobody else has linked; the first claim wins and an admin can reassign it. No proof of ownership is needed, because Steam only returns data for public profiles, so a false claim exposes nothing that isn't already public.</p>
+</div></section>
+
+<section class="band" id="data"><div class="wrap">
+<h2>One SQLite file: a shared catalog and a library per user</h2>
+<figure>
+<div class="fig">{{svg:datamodel}}</div>
+<figcaption>Sync state, the request and catalog queues, tag tables and full-text search are omitted here and listed in the spec. The catalog, including each game's achievement definitions and global rarity, is enriched once and shared; a user's unlocks record only which achievements they earned and when. Playtime history starts on the first sync; Steam keeps no history.</figcaption>
+</figure>
+<div class="prose">
+<p>SQLite fits: one writer, a few megabytes, and filters become plain SQL over indexed columns, with FTS5 for names. No precomputed views and no ORM; schema changes are numbered SQL files applied by <code>player-three migrate</code> in an init container.</p>
+<p><b>Two storage rules.</b> The volume is Longhorn (a local block filesystem), never NFS, where SQLite's locking can't be trusted. And it's <code>ReadWriteOnce</code>, never <code>ReadWriteOncePod</code>, which would lock the sync job out. Backups: Longhorn recurring backups of the volume, plus a daily <code>VACUUM INTO</code> copy kept for a week. Playtime history is the one thing Steam can't give back.</p>
+</div>
+</div></section>
+
+<section class="band" id="sync"><div class="wrap">
+<h2>A CronJob every five minutes does whatever is due</h2>
+<figure>
+<div class="fig">{{svg:sync}}</div>
+<figcaption>Each run first syncs users who asked (<code>link_steam</code>, <code>trigger_sync</code>) or are due for their daily sync, then drains the catalog queue within Steam's limits. A 1,500-game first sync needs about 38 minutes of store calls, so it spreads over about eight runs. A failed run is a failed Job, and the existing <code>KubeJobFailed</code> alert fires.</figcaption>
+</figure>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Setting</th><th>Value</th><th>Why</th></tr></thead>
+<tbody>
+<tr class="hot"><td>Placement</td><td>Required pod affinity to the app's pods, by hostname</td><td>A Longhorn RWO volume attaches to one node; any pod on that node can mount it</td></tr>
+<tr><td><code>concurrencyPolicy</code></td><td><code>Forbid</code></td><td>One run at a time, so one Steam rate limiter covers every user</td></tr>
+<tr><td>Deadlines</td><td>Start within 240 s; run at most 600 s; 4-minute work budget</td><td>A skipped run is harmless; the next one picks up what's due</td></tr>
+<tr><td>Per-user lease</td><td>Conditional update on <code>sync_state</code></td><td>A manual <code>kubectl create job</code> runs outside <code>Forbid</code></td></tr>
+<tr><td>Dormancy</td><td>Users unseen for 90 days stop syncing</td><td>Someone removed from Authentik stops costing Steam calls</td></tr>
+</tbody></table></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Source</th><th>Gives us</th><th>Refresh</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td><code>GetOwnedGames</code></td><td>Library, playtime, last played</td><td>Daily</td><td>Official API</td></tr>
+<tr class="hot"><td><code>IStoreBrowseService/GetItems</code></td><td>Weighted tags, Deck status, reviews, price, categories</td><td>Weekly</td><td>Undocumented; behind the adapter</td></tr>
+<tr><td><code>appdetails</code></td><td>ESRB/PEGI and descriptors, genres</td><td>Once per new game</td><td>About 200 calls per 5 minutes</td></tr>
+<tr><td>IGDB</td><td>Time to beat</td><td>Monthly</td><td>Official, free Twitch credentials</td></tr>
+<tr><td><code>GetPlayerAchievements</code></td><td>A user's unlocks</td><td>Recent games + on demand</td><td>One call per user per game</td></tr>
+<tr><td><code>GetSchemaForGame</code>, global percentages</td><td>Achievement definitions, rarity</td><td>Once per game; rarity weekly</td><td>Shared by all users</td></tr>
+<tr><td><code>GetRecentlyPlayedGames</code></td><td>Recent play</td><td>Live per call</td><td>Falls back to stored data</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="deploy"><div class="wrap">
+<h2>The code builds an image; hogwarts deploys it</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Where</th><th>What</th></tr></thead>
+<tbody>
+<tr><td><code>player-three</code> repo</td><td>Python 3.13 code, Dockerfile, tests; CI on every PR; a release workflow that builds the amd64 image with plain <code>docker</code> commands, pushes to <code>ghcr.io/jimsantora/player-three</code> and attests provenance. First-party actions only</td></tr>
+<tr class="hot"><td>hogwarts <code>charts/player-three/</code></td><td>Deployment (1 replica, <code>Recreate</code>, migrate init container), Service, PVC, CronJob, IngressRoute and middlewares, NetworkPolicies, ServiceMonitor, PrometheusRule; defaults and <code>-hogwarts</code> values like your other charts</td></tr>
+<tr><td>hogwarts Argo CD</td><td>An Application in <code>manifests/argocd/Applications/</code>; Renovate bumps the image tag and digest</td></tr>
+<tr><td>hogwarts Authentik blueprint</td><td>Provider, application, two groups, group binding</td></tr>
+<tr><td>By hand, once</td><td>Secret <code>player-three-secrets</code> with the Steam key and IGDB credentials</td></tr>
+</tbody></table></div>
+<p class="prose">Observability comes from what's already running: JSON logs to Loki through Alloy, <code>/metrics</code> on a port that isn't exposed through ingress, and alerts through Alertmanager for a failed sync, no successful sync in 26 hours, restarts and 5xx errors.</p>
+</div></section>
+
+<section class="band" id="platforms"><div class="wrap">
+<h2>Other platforms can come later, behind the same seam</h2>
+<p class="prose">v1 keeps the seam thin: games are addressed as <code>steam:620</code>, accounts are linked per platform, each provider declares what it can supply so missing data reads as unknown rather than zero, and the catalog stores <code>igdb_id</code> to group one game owned on several platforms. Every store except Steam needs a per-user credential. The v2 design encrypts it in SQLite with a key only the sync job mounts, links it through a one-time form so it never passes through a model, and keeps it away from the app process. PlayStation and GOG are the likeliest second platforms; Epic is weak and Nintendo isn't viable.</p>
+</div></section>
+
+<section class="band" id="cut"><div class="wrap">
+<h2>What we cut, and why</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Cut</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Identity providers other than Authentik</td><td>Can't be tested here; the code stays plain OIDC, but nothing else is promised</td></tr>
+<tr><td>Docker Compose, a published chart</td><td>Personal use comes first; the chart lives in hogwarts</td></tr>
+<tr><td>Postgres, more replicas</td><td>One writer and a few megabytes</td></tr>
+<tr><td>An unauthenticated LAN mode</td><td>An open MCP server on a home network is a foot-gun</td></tr>
+<tr><td>Web UI, server-side language parsing, recommendation scoring</td><td>Lessons from steamcache, game-djinn and steam-librarian; the model reasons over good data</td></tr>
+<tr><td>Sampling, elicitation, resources, prompts</td><td>Clients don't use them reliably</td></tr>
+<tr><td>Stubbed code that pretends to work</td><td>game-djinn's failure mode</td></tr>
+<tr><td>Friends, wishlist</td><td>Deferred to v2, not dropped</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="milestones"><div class="wrap">
+<h2>Six milestones, each ending in something that works</h2>
+<ol class="steps">
+<li><b>M0</b><div>Bootstrap<span>Repo scaffold, CI, Dockerfile, release workflow to GHCR; choose the MCP library (V6).</span></div></li>
+<li class="hot"><b>M1</b><div>Trust chain tracer bullet<span>Authentik blueprint, hogwarts chart and Argo CD app, token validation, <code>whoami</code> from all four clients. Proves V1–V5, V9 and V12 plus the token, admin, logging and pod-isolation tests before any Steam code exists.</span></div></li>
+<li><b>M2</b><div>Library data<span>Steam adapter, <code>link_steam</code>, the CronJob with node affinity and leases, admin tools, live <code>recently_played</code>; shared-volume and backup checks (V7, V8); user-isolation test.</span></div></li>
+<li><b>M3</b><div>Catalog and search<span>Catalog queue, GetItems, appdetails; <code>search_library</code>, <code>list_facets</code>, <code>library_stats</code>; p95 under 500 ms.</span></div></li>
+<li><b>M4</b><div>Time to beat, achievements, history<span>IGDB, on-demand achievements, <code>playtime_history</code>.</span></div></li>
+<li><b>M5</b><div>Hardening and launch<span>Metrics and alerts, dormancy, a restore drill, security review, README, retire the old connector.</span></div></li>
+</ol>
+</div></section>
+
+<section class="band" id="verify"><div class="wrap">
+<h2>Twelve questions are still open, each with a milestone</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>ID</th><th>Question</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>V1</td><td>All four clients find Authentik from the metadata and sign in; does any need the <code>oauth-authorization-server</code> fallback?</td><td>M1</td></tr>
+<tr class="hot"><td>V2</td><td>Authentik issues an <code>https://</code> issuer despite <code>external_host: http://</code></td><td>M1</td></tr>
+<tr><td>V3</td><td>Access tokens are RS256 JWTs with <code>aud</code> = client id and a <code>groups</code> claim</td><td>M1</td></tr>
+<tr><td>V4</td><td>Every client accepts a public client without a secret</td><td>M1</td></tr>
+<tr><td>V5</td><td>Authentik's regex redirect matching accepts random loopback ports</td><td>M1</td></tr>
+<tr><td>V6</td><td>Official <code>mcp</code> SDK or FastMCP: stateless HTTP, resource metadata, bearer hook, per-caller tool lists</td><td>M0</td></tr>
+<tr><td>V7</td><td>App and job pods share the Longhorn RWO volume; WAL handles writes from both</td><td>M2</td></tr>
+<tr><td>V8</td><td>hogwarts' Longhorn has a backup target</td><td>M2</td></tr>
+<tr><td>V9</td><td>Traefik rate limit by <code>Authorization</code> works; CrowdSec covers the route</td><td>M1</td></tr>
+<tr><td>V10</td><td>IGDB time-to-beat coverage of the library</td><td>M4</td></tr>
+<tr><td>V11</td><td>Age ratings from GetItems vs appdetails</td><td>M3</td></tr>
+<tr><td>V12</td><td>CrowdSec doesn't ban Anthropic's or OpenAI's servers for normal sign-in <code>401</code>s</td><td>M1</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="decisions"><div class="wrap">
+<h2>Decisions made in the interview</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Decision</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>A separate homelab project; Player Two continues on AWS</td><td>Mostly cost; it's a different design, not a deployment option</td></tr>
+<tr><td>Authentik, one provider, pre-registered public client</td><td>Already running in hogwarts; one issuer is what discovery needs</td></tr>
+<tr><td>Authentik only, with plain OIDC underneath</td><td>Other providers can't be tested here; generic code costs nothing extra</td></tr>
+<tr><td>Role from <code>groups</code>; users created on first sign-in</td><td>Authentik owns who signs in; no user-admin tools</td></tr>
+<tr><td>Steam ID in the database, self-linked</td><td>The sync job has no token; public-profile data makes proof unnecessary for v1</td></tr>
+<tr><td>SQLite on Longhorn, WAL, numbered SQL migrations</td><td>One writer, a few megabytes; SQL filters and full-text search</td></tr>
+<tr><td>Sync as a CronJob with node affinity, not an in-process scheduler</td><td>Kubernetes owns schedule, history and alerts; the database is the queue</td></tr>
+<tr><td><code>trigger_sync</code> queues; the app never creates Jobs</td><td>No Kubernetes API rights for an internet-facing pod</td></tr>
+<tr><td>No Compose, no published chart; chart in hogwarts</td><td>Simplicity; personal use first</td></tr>
+<tr><td>Deleting user data is a CLI command</td><td>Keeps a destructive operation away from models</td></tr>
+</tbody></table></div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+<p>Source documents in the <code>player-three</code> repo: <code>docs/spec.md</code> (requirements and design), <code>docs/plan.md</code> (milestones and tasks), <code>CLAUDE.md</code> (rules for working in the repo), <code>docs/diagrams/</code> (diagram sources, regenerated with <code>docs/diagrams/src/build.py</code>), <code>docs/proposal/</code> (this page).</p>
+</div></footer>
+</body>
+</html>

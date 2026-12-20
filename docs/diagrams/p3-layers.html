@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Where each control is enforced</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Geist', system-ui, sans-serif; background: #f5f5f5; color: #2d3142; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+.frame { max-width: 1200px; width: 100%; }
+.diagram-container { width: 100%; overflow-x: auto; }
+.eyebrow { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: #4f5d75; margin-bottom: 0.5rem; }
+h1 { font-family: 'Instrument Serif', serif; font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
+svg { width: 100%; min-width: 960px; display: block; }
+@media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+</style>
+</head>
+<body>
+<div class="frame">
+<p class="eyebrow">Control layers · Player Three</p>
+<h1>Where each control is enforced</h1>
+<div class="diagram-container">
+<svg viewBox="0 0 960 572" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="p3-layers-title p3-layers-desc">
+<title id="p3-layers-title">Where each control is enforced</title>
+<desc id="p3-layers-desc">Layer stack of Player Three&#x27;s six security controls in request order: Authentik&#x27;s group-bound sign-in, Traefik&#x27;s TLS, CrowdSec and rate limit, the app&#x27;s own token check, its role check, user-keyed data access, and Kubernetes pod isolation.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M 64,64 V 432" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="40" y="44" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">REQUEST</text>
+<rect x="96" y="56" width="824" height="384" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<text x="116" y="91.0" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">L1</text>
+<text x="160" y="93.0" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Sign-in gate</text>
+<rect x="396" y="82.0" width="56" height="12" rx="2" fill="transparent" stroke="#5a6580" stroke-width="0.8"/>
+<text x="424" y="91.0" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AUTHENTIK</text>
+<text x="496" y="91.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">every sign-in</text>
+<text x="900" y="91.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">group binding · PKCE · 15-min token</text>
+<line x1="96" y1="120" x2="920" y2="120" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="116" y="155.0" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">L2</text>
+<text x="160" y="157.0" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Edge</text>
+<rect x="396" y="146.0" width="44" height="12" rx="2" fill="transparent" stroke="#5a6580" stroke-width="0.8"/>
+<text x="418" y="155.0" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">TRAEFIK</text>
+<text x="496" y="155.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">every request</text>
+<text x="900" y="155.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">TLS · CrowdSec · rate limit</text>
+<rect x="96" y="184" width="824" height="64" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+<text x="116" y="219.0" fill="#bf4520" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">L3</text>
+<text x="160" y="221.0" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Token check</text>
+<rect x="396" y="210.0" width="28" height="12" rx="2" fill="transparent" stroke="#bf4520" stroke-width="0.8"/>
+<text x="410" y="219.0" fill="#bf4520" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CODE</text>
+<text x="496" y="219.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">every request</text>
+<text x="900" y="219.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">JWKS · iss · aud · exp · groups</text>
+<line x1="96" y1="248" x2="920" y2="248" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="116" y="283.0" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">L4</text>
+<text x="160" y="285.0" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Role check</text>
+<rect x="396" y="274.0" width="28" height="12" rx="2" fill="transparent" stroke="#5a6580" stroke-width="0.8"/>
+<text x="410" y="283.0" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CODE</text>
+<text x="496" y="283.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">every tool call</text>
+<text x="900" y="283.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">admin group · tools/list filter</text>
+<line x1="96" y1="312" x2="920" y2="312" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="116" y="347.0" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">L5</text>
+<text x="160" y="349.0" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Keyed data access</text>
+<rect x="396" y="338.0" width="28" height="12" rx="2" fill="transparent" stroke="#5a6580" stroke-width="0.8"/>
+<text x="410" y="347.0" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CODE</text>
+<text x="496" y="347.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">every query</text>
+<text x="900" y="347.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">WHERE user_id = caller</text>
+<line x1="96" y1="376" x2="920" y2="376" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+<text x="116" y="411.0" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">L6</text>
+<text x="160" y="413.0" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Pod isolation</text>
+<rect x="396" y="402.0" width="60" height="12" rx="2" fill="transparent" stroke="#5a6580" stroke-width="0.8"/>
+<text x="426" y="411.0" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">KUBERNETES</text>
+<text x="496" y="411.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">always</text>
+<text x="900" y="411.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">NetworkPolicy · non-root · no SA token</text>
+<text x="160" y="44" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">CONTROL</text>
+<text x="396" y="44" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">ENFORCED BY</text>
+<text x="496" y="44" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">WHEN</text>
+<text x="900" y="44" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em" text-anchor="end">MECHANISM</text>
+<text x="96" y="472" fill="#4f5d75" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">The token stops at L3: only the user id and role travel further, inside one process.</text>
+<line x1="40" y1="504" x2="920" y2="504" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<text x="40" y="520" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="40" y="536" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="60" y="544" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Token check (focal)</text>
+<rect x="188" y="536" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="208" y="544" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Control</text>
+</svg>
+</div>
+</div>
+</body>
+</html>
