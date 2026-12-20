@@ -8,12 +8,12 @@ Work happens in two repos: **player-three** (code, image) and **hogwarts** (char
 
 Goal: a tested, empty app that builds an image on GHCR.
 
-- [ ] `pyproject.toml` (uv, Python 3.13), `ruff`, `pyright`, `pytest`; package `src/player_three/`
-- [ ] CLI entry point `player-three` with `serve` (answers `/healthz`) and `migrate` (creates the database and `schema_version`); `sync` and `users` arrive in M2, not as placeholders
-- [ ] **V6** spike: pick the MCP library (official `mcp` SDK vs FastMCP) against streamable HTTP stateless mode, RFC 9728 metadata, a bearer-verification hook and per-caller `tools/list`; record in `docs/verification.md`
-- [ ] Dockerfile: multi-stage, pinned `python:3.13-slim` digest, uid 10001, no secrets
-- [ ] `.github/workflows/ci.yml`: uv sync, ruff, pyright, pytest, schema drift check, `docker build`
-- [ ] `.github/workflows/release.yml`: build and push `ghcr.io/jimsantora/player-three` on `main` and `v*` tags with `docker buildx` in `run` steps; `actions/attest-build-provenance`; first-party actions only
+- [x] `pyproject.toml` (uv, Python 3.13), `ruff`, `pyright`, `pytest`; package `src/player_three/`
+- [x] CLI entry point `player-three` with `serve` (answers `/healthz`) and `migrate` (creates the database and `schema_version`); `sync` and `users` arrive in M2, not as placeholders
+- [x] **V6** spike: pick the MCP library (official `mcp` SDK vs FastMCP) against streamable HTTP stateless mode, RFC 9728 metadata, a bearer-verification hook and per-caller `tools/list`; record in `docs/verification.md` → official `mcp` SDK
+- [x] Dockerfile: multi-stage, pinned `python:3.13-slim` digest, uid 10001, no secrets
+- [x] `.github/workflows/ci.yml`: uv sync, ruff, pyright, pytest, schema drift check, `docker build`
+- [x] `.github/workflows/release.yml`: build and push `ghcr.io/jimsantora/player-three` on `main` and `v*` tags with `docker buildx` in `run` steps; `actions/attest-build-provenance`; first-party actions only
 - [ ] Branch protection on `main` (PRs required, CI must pass)
 
 Exit: a merged PR publishes an image that answers `/healthz`.
@@ -30,7 +30,7 @@ Goal: prove sign-in and token validation end to end from all four clients with o
 - [ ] Create the `player-three-secrets` Secret by hand (placeholder IGDB values are fine until M4; the Steam key is real)
 
 **player-three:**
-- [ ] SQLite connection setup (WAL, `busy_timeout`, `foreign_keys`), migration runner, migration `0001` with `users` and `schema_version`
+- [ ] SQLite connection setup (WAL, `busy_timeout`, `foreign_keys`), migration runner, migration `0001` with `users` (the runner and `schema_version` exist since M0)
 - [ ] Auth layer: protected-resource metadata, `401` + `WWW-Authenticate`, JWKS fetch and cache (refresh on unknown `kid`), checks 1–6 from spec §5, user upsert by `(iss, sub)`, role from `groups`
 - [ ] Tools `whoami` and `sync_status` (real "no syncs yet" state); admin tools hidden from players in `tools/list`
 - [ ] Tool schemas generated from Pydantic (`scripts/gen_tool_schemas.py`)
