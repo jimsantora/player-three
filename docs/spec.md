@@ -64,9 +64,9 @@ CronJob every 5 min: `player-three sync --due` (same image, same node, same volu
 
 | Component | Choice | Notes |
 |---|---|---|
-| MCP endpoint | `https://player-three.wearearobot.com/mcp`, streamable HTTP, **stateless** | Stateless so a pod restart never breaks client sessions. Tools only |
+| MCP endpoint | `https://player-three.wearearobot.com/mcp`, streamable HTTP, **stateless**, official `mcp` Python SDK (V6) | Stateless so a pod restart never breaks client sessions. Tools only |
 | Identity provider | Authentik (already in hogwarts), one OAuth2/OpenID provider `player-three` | Declared in a hogwarts blueprint. See §5 |
-| Token validation | In-process, against Authentik's JWKS (cached, refreshed on unknown `kid`) | A well-tested JWT library, never hand-written parsing (V6) |
+| Token validation | In-process, against Authentik's JWKS (cached, refreshed on unknown `kid`) | PyJWT behind the `mcp` SDK's `TokenVerifier` hook; never hand-written parsing (V6) |
 | Ingress | Router forwards 80/443 to MetalLB; Traefik IngressRoute with a cert-manager certificate | The same path as the existing public apps (`auth`, `seerr`, `tautulli`) |
 | Abuse control | CrowdSec bouncer on the route; Traefik rate limit keyed on the `Authorization` header (60/min) and a per-IP limit for unauthenticated requests | The rate limit stands in for Gateway's per-user limits (V9) |
 | App | Python 3.13, one Deployment, 1 replica, `strategy: Recreate` | `player-three serve` |
@@ -83,7 +83,7 @@ CronJob every 5 min: `player-three sync --due` (same image, same node, same volu
 
 Player Three is an **OAuth resource server**. It never sees passwords, never issues tokens and never forwards one.
 
-**Discovery.** An unauthenticated request to `/mcp` gets `401` with `WWW-Authenticate: Bearer resource_metadata="https://player-three.wearearobot.com/.well-known/oauth-protected-resource"`. That document (RFC 9728) names one authorization server: the Authentik issuer `https://auth.wearearobot.com/application/o/player-three/`. Clients read Authentik's metadata from `<issuer>.well-known/openid-configuration`. If a client looks only for `/.well-known/oauth-authorization-server` (on the issuer by path insertion, or on the MCP host as the 2025-03-26 spec did), the server will serve a copy of Authentik's metadata at that path. That fallback is built only if a client needs it in testing (V1).
+**Discovery.** An unauthenticated request to `/mcp` gets `401` with `WWW-Authenticate: Bearer resource_metadata="https://player-three.wearearobot.com/.well-known/oauth-protected-resource/mcp"`. The path carries the resource's own path `/mcp`, as RFC 9728 §3.1 requires; the bare `/.well-known/oauth-protected-resource` is added as an alias only if a client probes it in testing (V1). That document names one authorization server: the Authentik issuer `https://auth.wearearobot.com/application/o/player-three/`. Clients read Authentik's metadata from `<issuer>.well-known/openid-configuration`. If a client looks only for `/.well-known/oauth-authorization-server` (on the issuer by path insertion, or on the MCP host as the 2025-03-26 spec did), the server will serve a copy of Authentik's metadata at that path. That fallback is built only if a client needs it in testing (V1).
 
 **Authentik provider** (hogwarts blueprint), one for all clients. Authentik gives each provider its own issuer, and protected-resource metadata names one, so one provider per client would break discovery.
 
@@ -106,7 +106,9 @@ Player Three is an **OAuth resource server**. It never sees passwords, never iss
 3. `iss` equals the configured issuer **exactly**, including `https` (V2).
 4. `aud` equals the provider's client id. Authentik doesn't support RFC 8707 resource indicators, so `aud` is the client id; the provider is dedicated to Player Three, so that binds the token to this server.
 5. `exp` is in the future and `nbf` (if present) is past, with 60 s leeway.
-6. `groups` contains `player-three-users`. Admin tools also need `player-three-admins` (`403` otherwise).
+6. `groups` contains `player-three-users`. Admin tools also need `player-three-admins`; without it they are hidden from `tools/list`, and a call is refused as an unknown tool. That refusal is a JSON-RPC error inside the `200` response, not an HTTP `403`: MCP carries tool calls inside JSON-RPC, so HTTP status can't vary per tool.
+
+The transport's Host-header check (DNS-rebinding protection) stays on and allows only `player-three.wearearobot.com`.
 
 Then it looks up or creates the user by `(iss, sub)` and updates `last_seen_at`. Client registration: none of the clients can register dynamically with Authentik (no CIMD or anonymous DCR), so each is configured once with the provider's client id: Claude Code `--client-id`, Hermes `oauth.client_id`, and the "your own OAuth client" option in claude.ai and ChatGPT (V1, V4).
 
@@ -118,7 +120,7 @@ Then it looks up or creates the user by `(iss, sub)` and updates `last_seen_at`.
 |---|---|
 | S1 | Identity comes only from the verified token. No tool that reads data takes a user id or Steam ID for the caller's own data; `link_steam`'s account argument names the account to link, never whose data to read. |
 | S2 | A request with a missing, malformed, expired, wrongly signed, `alg: none`, HMAC-signed, wrong-issuer (including `http://`) or wrong-audience token is refused before any tool runs. |
-| S3 | The token is never logged, stored, put in a metric label, or sent anywhere. Steam and IGDB are called with the server's own keys. |
+| S3 | The token is never logged, stored, put in a metric label, or sent anywhere. Steam and IGDB are called with the server's own keys. This covers the `AccessToken` object the MCP SDK keeps in request context (it holds the raw token), not only the `Authorization` header. |
 | S4 | A user without `player-three-admins` cannot list or call an admin tool. |
 | S5 | User A's tool calls can never read or change user B's data: every repository function that touches user data takes the caller's user id, and no query omits it. |
 | S6 | A Steam account links to at most one user (a unique constraint, not a check in code). |
@@ -128,7 +130,7 @@ Then it looks up or creates the user by `(iss, sub)` and updates `last_seen_at`.
 
 No policy engine. Two rules, both in code, both tested:
 
-- **Player vs admin** comes from the `groups` claim on each request (§5). `tools/list` returns admin tools only to admins, and `tools/call` re-checks, so a player who guesses an admin tool's name still gets `403` (S4).
+- **Player vs admin** comes from the `groups` claim on each request (§5). `tools/list` returns admin tools only to admins, and `tools/call` re-checks, so a player who guesses an admin tool's name gets the same "unknown tool" error as for a tool that doesn't exist (S4).
 - **Own data only** comes from the user id, which the tool handler receives from the auth layer, never from arguments (S1, S5).
 
 Cedar (`cedarpy`) could express these rules in-process later. With two rules it would add a dependency and nothing else.
@@ -299,7 +301,7 @@ Each is resolved by a test or recorded manual check in the milestone shown, befo
 | V3 | Authentik access tokens are RS256 JWTs signed with the provider's key, with `aud` = client id and a `groups` claim | M1 |
 | V4 | Each client accepts a public client without a secret (claude.ai and ChatGPT "own client" options especially); otherwise the provider goes confidential | M1 |
 | V5 | Authentik's regex redirect matching accepts the random loopback ports Claude Code and Hermes use | M1 |
-| V6 | Python MCP library: the official `mcp` SDK or FastMCP. Must have streamable HTTP in stateless mode, RFC 9728 metadata, a bearer-verification hook, and per-caller `tools/list` | M0 |
+| V6 | Python MCP library: the official `mcp` SDK or FastMCP. Must have streamable HTTP in stateless mode, RFC 9728 metadata, a bearer-verification hook, and per-caller `tools/list`. **Resolved: official `mcp` SDK** ([verification.md](verification.md#v6--python-mcp-library-m0)) | M0 |
 | V7 | The app pod and a CronJob pod on the same node both mount the Longhorn RWO volume, and SQLite WAL handles a concurrent write from each | M2 |
 | V8 | hogwarts' Longhorn has a backup target configured; if not, set one up (TrueNAS) or add Litestream | M2 |
 | V9 | Traefik's rate limit keyed on the `Authorization` header works, and the CrowdSec bouncer applies to the route | M1 |
@@ -322,3 +324,5 @@ Each is resolved by a test or recorded manual check in the milestone shown, befo
 | 2026-12-20 | No Docker Compose, no published chart; chart lives in hogwarts | Simplicity; personal use comes first |
 | 2026-12-20 | User data deletion is a CLI command, not a tool | Keeps a destructive operation away from models |
 | 2026-12-20 | Image built with plain docker commands and first-party actions only | Same supply-chain rule as Player Two |
+| 2026-12-20 | Official `mcp` SDK, not FastMCP (V6) | Both met every requirement in the spike; FastMCP is a layer over the same SDK and adds 33 packages and a faster major-version cycle for features we don't use. Its OAuth proxy would make the server issue HS256 tokens and store Authentik's, against §5, S3 and rule 2; reconsider only if a client fails V1 |
+| 2026-12-20 | Protected-resource metadata at `/.well-known/oauth-protected-resource/mcp`; admin refusal is "unknown tool", not `403` | RFC 9728 §3.1 path rule; MCP tool calls have no per-tool HTTP status (V6 findings) |

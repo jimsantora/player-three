@@ -4,7 +4,7 @@ Results for the open questions in [spec.md §15](spec.md#15-verification-list-op
 
 ## V6 — Python MCP library (M0)
 
-**Status:** tested 2026-12-20. **Decision: pending (owner).**
+**Status:** resolved 2026-12-20. **Decision (owner): official `mcp` SDK.** The spec changes below are applied to spec.md §4.1, §5, §6, S3 and the decision log.
 
 **Question.** Official `mcp` SDK or FastMCP? It must support streamable HTTP in stateless mode, RFC 9728 protected-resource metadata, a hook so we verify bearer JWTs ourselves, and `tools/list` filtered per caller (spec §5, §6, §7).
 
@@ -67,7 +67,7 @@ Both libraries pass all 24 checks:
 
 **If FastMCP is chosen instead**, nothing in M0 changes except the dependency. The difference shows up in M1's auth layer.
 
-### Spec changes the spike surfaced (to apply once the decision is made)
+### Spec changes the spike surfaced (applied)
 
 1. **Metadata URL (§5).** RFC 9728 §3.1 puts the metadata for resource `https://player-three.wearearobot.com/mcp` at `/.well-known/oauth-protected-resource/mcp`. Both libraries serve it there, point `WWW-Authenticate` at it, and return 404 for the bare `/.well-known/oauth-protected-resource` that §5 names. Proposal: change §5 to the path-suffixed URL. Add the bare path as an alias only if a client probes it in V1.
 2. **Admin refusal is not an HTTP `403` (§5 check 6, §6).** `tools/call` travels inside a `200` JSON-RPC response, so a player calling an admin tool gets a JSON-RPC error ("unknown tool"), not HTTP `403`. HTTP `403` is possible only for transport-level `insufficient_scope`, which we don't use. Proposal: reword §5 and §6 to "refused as an unknown tool".
