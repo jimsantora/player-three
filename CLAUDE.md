@@ -67,6 +67,14 @@ Diagrams and the proposal page: `python3 docs/diagrams/src/build.py && python3 d
 - Don't apply anything to the cluster or change Authentik directly; hogwarts changes go through hogwarts PRs and Argo CD unless the owner asks.
 - GitHub Actions: first-party `actions/*` only. Build and push the image with `docker` commands in `run` steps. Install uv with `pip install uv==<pinned>`.
 
+## Model use
+
+- **Sonnet 5.5** for routine implementation (tools, migrations, tests, chart changes) and for subagents.
+- **Opus 5.5** for design changes, security work (the auth layer, invariants S1–S7) and reviews.
+- Subagents that search or read run at **low effort**. Spawn one only for a wide search, never to read a single known file.
+- Keep this file short: it loads on every turn. Details belong in `docs/spec.md`, which is read only when needed.
+- One milestone per session or PR, so the context doesn't fill with unrelated work.
+
 ## Working style
 
 - Work milestone by milestone from `docs/plan.md`; tick its checkboxes in the same PR as the work.
